@@ -1,40 +1,26 @@
-# Artifacts, storage and resume
+# Run files and checkpoints
 
-A standard `exact align` run contains alignment files, a run manifest,
-statistics, checkpoints and a compressed explanation store. Inspect and export
-from the command line:
+## Configurable alignment runs
 
-```console
+`exact align` writes the alignment, `run_manifest.json`, explanations and checkpoints beneath its output directory. Inspect the run or export its evidence as JSONL:
+
+```sh
 exact run info runs/demo
 exact run export runs/demo --format jsonl --output evidence.jsonl
 exact run clean runs/demo --dry-run
 ```
 
-Read `exact run clean --help` before deleting artifacts. Preserve resume
-checkpoints until the run is complete. Keep final alignments, configuration,
-model/input hashes and metrics even when intermediate data is archived.
+The last command previews cleanup. Retain checkpoints while a run may need restarting, and retain the ontology inputs and manifest if it will be opened in [Exact Explain](local-tool.md).
 
-Staged runs have independent directories:
+## Staged runs
 
-| Stage | Primary outputs |
-|---|---|
-| Native | `pairs.jsonl`, `sources.txt`, `anchors.json`, `scope.json` (global), source shards, candidate Parquet, identity and completion receipts |
-| Decisions | Immutable plan/request files, SQLite probability cache, scored JSONL |
-| Acceptance | Model bundle and fold checkpoints; CSV/RDF submission and completion receipt |
-| Local ranking | Fitted JSON model, fold checkpoints, candidate-ranking TSV and receipt |
+| Stage | Files to retain | Restart behaviour |
+| --- | --- | --- |
+| Native scoring | `pairs.jsonl`, `sources.txt`, `anchors.json`, candidate and shard checkpoints, `identity.json`, `complete.json` and global `scope.json` | `exact score` verifies saved shards and resumes at a source boundary. |
+| Elephant decisions | `plan.json`, `requests.jsonl`, probability cache, applied JSONL and its receipt | `exact decisions run` commits each completed response. Repeat with the same plan and cache. |
+| Acceptance | Model bundle, fold checkpoints, `mappings.csv`, `alignment.rdf`, `completion.json` | `exact acceptance fit` reuses completed folds. Applying a fitted model produces the alignment. |
+| Ranking | Model JSON, fold checkpoints, ordered TSV, `.scores.json`, `.receipt.json` and original queries | `exact rank fit` reuses compatible folds. The TSV and sidecars preserve query order and scores. |
 
-Staged artifacts use their own commands and receipts; `exact run` manages
-standard alignment run layouts. Re-run identical stage commands to resume.
-Do not edit files under an existing completed stage. Use a new directory after
-a code/model/configuration change. Input and output hashes detect stale or
-altered artifacts.
+Repeat the stage command with the same inputs and output path after interruption. If an input, model, configuration or implementation changes, start the affected stage in a new output directory. Earlier stages can be reused when their recorded inputs still match. Keep stage outputs and their manifests together when moving a run.
 
-Native shards retain selected evidence and make interrupted scoring restartable.
-The consolidated JSONL also makes downstream streaming portable; it duplicates
-the shard payload for convenience. Archive one representation only after
-validating the complete result and deciding that native resume is no longer
-needed. Do not compress or relocate live inputs behind an active process.
-
-Model bundles containing joblib/pickle must come from trusted sources.
-Caches and snapshots are local trusted artifacts, not an untrusted interchange
-format. Move whole model bundles with their manifests.
+Native shards and the consolidated `pairs.jsonl` both contain pair evidence. The shards permit restart and the consolidated file feeds downstream stages. Full-alignment acceptance needs the complete candidate population and holds the scored edge table and feature matrix in memory. Size RAM for the largest ontology pair. For the smaller set of files needed to distribute an inspection bundle, see [Exact Explain](local-tool.md#share-a-bundle).

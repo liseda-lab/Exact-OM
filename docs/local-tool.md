@@ -1,203 +1,97 @@
-# Exact Explain: local installation
+# Exact Explain
 
-Exact Explain opens saved ontology-matching evidence in your browser. It includes
-candidate comparison, ontology browsing, evidence lists and graphs, decision
-traces, score details, generated descriptions when present in the bundle, and a
-local bundle library. It does not run the matcher when you open a page.
+Exact Explain opens a saved alignment or ranking in a local browser. **Compare** shows a source, its candidate targets and the evidence behind their scores. **Browse** follows classes through the ontology hierarchy. **Library** imports and manages portable inspection bundles. The [hosted demo](https://exact-explain.lasige.di.fc.ul.pt/) offers prepared examples. Use the local app to open your own data.
 
-## Install
+## Install Exact Explain
 
-Use Python 3.11–3.12 on Linux or macOS; on Windows use WSL2. Create a virtual
-environment and activate it before installing. The normal Exact dependencies
-are still required; the `viz` extra adds the local web server. The matcher also
-supports Python 3.10, but the viewer requires the SQLite safety controls added
-in Python 3.11.
+Use Python 3.11 or 3.12 on Linux or macOS, or in WSL2 on Windows. From the [source checkout](installation.md), activate the Python environment, install Node.js 24 with npm, then run:
 
-From a release wheel, which already contains the built interface:
-
-```console
-python -m venv .venv
-. .venv/bin/activate
-python -m pip install './exact_om-2.0.0-py3-none-any.whl[viz]'
-exact-inspect serve
-```
-
-Open **http://127.0.0.1:8000/** and choose Library to import an inspection ZIP.
-Node.js, a separate frontend server, an API key and a GPU are not needed for
-serving an existing bundle. Fonts and scripts are served locally.
-
-From a Git checkout, install Node.js 24 with npm, then run from the repository root:
-
-```console
-python -m venv .venv
-. .venv/bin/activate
+```sh
 python -m pip install -e '.[viz]'
 python scripts/build_frontend.py
 exact-inspect serve
 ```
 
-The build downloads the locked npm dependencies and copies the three exported
-pages into `exact_inspect/static`. Repeat it after changing the frontend. Restart
-the server after changing code or replacing its static build. A release source
-distribution also contains the built interface and does not require Node.js to
-install; Node.js is needed only to rebuild it.
+From a wheel containing the built interface, install the `viz` extra and start the same server. Node.js is only required to build the frontend from source:
 
-Stop the local server with **Ctrl+C**. It listens on loopback by default and has
-no login system. Keep that default for personal use. To access a remote personal
-installation, use an SSH tunnel rather than exposing an unauthenticated library.
-
-## Prepare your ontologies and run
-
-Use the same source and target ontology files that produced the saved run:
-
-```console
-exact-inspect prepare \
-  --source-ontology /path/to/source.owl \
-  --target-ontology /path/to/target.owl \
-  --run-dir /path/to/exact-align-run \
-  --output prepared/example
+```sh
+python -m pip install './exact_om-2.0.0-py3-none-any.whl[viz]'
+exact-inspect serve
 ```
 
-The command prints a JSON object with the absolute `package` path. Use that exact
-path in the next command:
+Open **http://127.0.0.1:8000/**. If you already have an inspection ZIP, open **Library**, select the archive, inspect its details and import it. Open the imported bundle to start comparing classes. The server listens on loopback by default. Use **Ctrl+C** to stop it, or `--port 8001` to choose a different port. Viewing a prepared bundle uses local files and needs no API key or GPU.
 
-```console
-exact-inspect serve --package /path/printed/by/prepare/package.json
-```
+## Open the example alignment
 
-Preparation builds searchable ontology context, asserted and structural hierarchy
-navigation, and a read-only view of saved matcher evidence. The original run is
-not modified. Omit `--run-dir` for ontology browsing without a matcher run.
-Inputs and preparation stages are hashed; repeating the command with unchanged
-inputs reuses completed stages. Keep preparation output on a writable disk with
-space for indexes and exports. Large ontologies can take substantial time to
-prepare; page requests use the prepared indexes.
+Run the [small alignment example](installation.md#try-a-small-alignment) first. Stop the empty viewer if it is running, then execute the following commands from the same directory. The first indexes the two ontologies and their saved alignment. It prints the package path as JSON. The next commands read that path and open the prepared bundle.
 
-`--run-dir` accepts a standard **`exact align` run directory**, including
-`run_manifest.json`. For the production Exact 2.0 staged pipeline, use the stage
-arguments below. Do not rename files or pass a mapping TSV as a run directory.
-
-### Production global alignment
-
-After the [global pipeline](pipeline.md#global-matching) completes:
-
-```console
-exact-inspect prepare --source-ontology source.owl --target-ontology target.owl \
-  --native-dir native --scored-pairs scored.jsonl \
-  --decision-plan decisions/plan.json --acceptance-dir full-alignment \
-  --model-manifest acceptance/model.json --output prepared/global
-```
-
-For the partial policy, use `--acceptance-dir partial-alignment` and a separate
-preparation output directory. A retained historical acceptance model uses its
-`retained.json` manifest instead of `model.json`. Neither preparation nor serving
-loads the trained model or recomputes acceptance.
-
-For a no-LLM run whose acceptance input was `native/pairs.jsonl`, omit both
-`--scored-pairs` and `--decision-plan`. To inspect native evidence before acceptance,
-omit the acceptance and model arguments too; final membership will be unavailable.
-A decision plan alone is insufficient: an applied decision result and its receipt
-are required to show applied model contributions.
-
-### Production local ranking
-
-After [local ranking](ranking.md) completes:
-
-```console
-exact-inspect prepare --source-ontology source.owl --target-ontology target.owl \
-  --native-dir test-native --scored-pairs test-scored.jsonl \
-  --decision-plan test-decisions/plan.json --rankings rankings.tsv \
-  --queries test.cands.tsv --model-manifest rank-model.json \
-  --output prepared/local
-```
-
-Use the exact original application queries and model JSON passed to `exact rank
-apply`. JSON query IDs, repeated sources, empty queries and the saved candidate
-order are preserved. The source picker shows separate query entries. The displayed
-ranking score is the saved query score; pair scores remain available in Scores.
-A local ranking does not become an accepted alignment. Training labels and model
-parameters are not included in the portable inspection bundle.
-
-### Required production files
-
-| Stage | Files to keep together |
-| --- | --- |
-| Native scoring | `identity.json`, `complete.json`, `pairs.jsonl`, `sources.txt`, `anchors.json`, and every output listed in `complete.json` |
-| Applied decisions, when used | Scored JSONL, its `.receipt.json`, `plan.json` and adjacent `requests.jsonl` |
-| Global acceptance | `completion.json`, `mappings.csv`, `alignment.rdf`, and the matching model JSON manifest |
-| Local ranking | Ranking TSV, adjacent `.scores.json` and `.receipt.json`, original queries, and the matching model JSON |
-
-Preparation checks the receipt chain, ontology hashes, model identity, output
-membership, scores and query counts before publishing a bundle. A missing,
-changed or mismatched companion produces an error. Keep the original stage files
-until preparation finishes; they are not needed to serve or import the resulting
-portable bundle. No credentials, decision cache, encoder weights or model pickle
-are needed for this import.
-
-The trace distinguishes evidence reconstructed from saved stage artifacts from
-individual events recorded by `exact align`. It shows actual final membership or
-query rank, but does not invent threshold failures, conflict-resolution decisions,
-NIL decisions or an unrecorded execution history. An empty evidence panel means
-no selected ontology facts were retained for that pair; preparation does not
-create new matching evidence.
-
-For a small offline example, first run the [README demonstration](https://github.com/liseda-lab/Exact-OM#offline-demonstration),
-then prepare its outputs:
-
-```console
+```sh
 exact-inspect prepare --source-ontology demo/mini_src.owl \
-  --target-ontology demo/mini_tgt.owl --run-dir runs/demo --output prepared/demo
+  --target-ontology demo/mini_tgt.owl --run-dir runs/demo \
+  --output prepared/demo > demo-package.json
+PACKAGE=$(python -c 'import json; print(json.load(open("demo-package.json"))["package"])')
+exact-inspect serve --package "$PACKAGE"
 ```
 
-The demonstration exercises the workflow; its evidence coverage is smaller than
-that of an encoder run. A trace displays only stages actually recorded by the
-producer. Preparation does not reconstruct missing historic decisions, create
-reasoner results, or generate descriptions by default.
+For your own `exact align` run, substitute its two original ontology files, the run directory containing `run_manifest.json` and a fresh output path. Omit `--run-dir` to browse the two ontologies by themselves. Preparation builds searchable indexes once and reuses completed stages when the inputs match.
 
-## Use the app
+## Inspect a mapping
 
-- **Compare:** choose a source and candidate, inspect their ontology facts, open
-  original axioms, compare available generated descriptions, and inspect Evidence,
-  Decision trace and Scores. Graph and list views share the same evidence records.
-- **Browse ontologies:** search for an entity or start from the prepared entry
-  points. Switch between hierarchy interpretations when available. Inferred views
-  require a bundle with previously prepared reasoner results; opening the app
-  never starts a reasoner.
-- **Library:** inspect a ZIP before importing, follow or cancel the import, open
-  an imported bundle, view its details, and remove an owned copy after opening
-  another bundle. Removing a copy leaves the original inputs and ZIP unchanged.
+1. In **Compare**, choose a source class and select a candidate. For ranked runs, repeated queries for the same source appear as separate entries.
+2. Read the two classes’ labels and descriptions, then open **Evidence** to inspect the selected ontology facts or their graph. Follow a fact back to its original axiom. Descriptions appear when the bundle contains them.
+3. Use **Decision trace** and **Scores** to see the saved alignment membership or candidate rank and the pair evidence behind it. A query score represents that candidate’s position within its query. Missing evidence means the producer retained no facts for that view.
+4. Use **Browse** to search either ontology and follow a class’s parents or children. A bundle with prepared inferred hierarchy information can offer more than one hierarchy view. Theme and text size are available in the header.
 
-Theme and text-size controls are in the header. Review decisions and preferences
-are stored in the current browser, not in the bundle or an exported study dataset.
-No participant tracking, invitation system or researcher administration is included.
+## Open a staged run
 
-## Export, storage and configuration
+For the output of the [full-alignment workflow](pipeline.md#full-alignment), prepare the final decisions and native evidence together:
 
-```console
-exact-inspect export --package /path/to/package.json --output example.zip
-exact-inspect serve --library-dir /path/to/local-library --port 8001
+```sh
+exact-inspect prepare --source-ontology source.owl --target-ontology target.owl \
+  --native-dir native --scored-pairs scored.jsonl --decision-plan decisions/plan.json \
+  --acceptance-dir alignment --model-manifest acceptance/model.json --output prepared/global
 ```
 
-Import `example.zip` through Library on another installation. Exported bundles
-include their prepared ontology context, so check ontology redistribution terms
-before sharing them. The library defaults to `~/.exact-explain/library` and
-remembers the selected imported bundle. `--package` explicitly opens a prepared
-package at startup. Do not move or edit its contents while the server is running.
+For a native-evidence-only run, omit both `--scored-pairs` and `--decision-plan`. To inspect candidates before acceptance, also omit `--acceptance-dir` and `--model-manifest`. If using a retained selector, pass its `retained.json` manifest.
 
-The equivalent environment settings are `EXACT_INSPECT_PACKAGE`,
-`EXACT_INSPECT_LIBRARY_DIR`, `EXACT_INSPECT_FRONTEND_DIR`, `EXACT_INSPECT_HOST`,
-`EXACT_INSPECT_PORT` and `EXACT_INSPECT_LOG_LEVEL`. Command-line values override
-environment values. `--frontend-dir` selects an already built static export.
-The read API is under `/api/v1`; `/api/v1/health` reports the open package.
+For the native-evidence [ranking workflow](pipeline.md#ranking), use the application queries and the same model manifest passed to `exact rank apply`:
 
-## Explicit imports and optional generation
+```sh
+exact-inspect prepare --source-ontology source.owl --target-ontology target.owl \
+  --native-dir test-native --rankings rankings.tsv --queries test.cands.tsv \
+  --model-manifest rank-model.json --output prepared/ranking
+```
 
-For ontology import closures, use a JSON preparation template with local files.
-Paths are relative to the template. Imports are never fetched automatically:
+If the ranking used Elephant, add `--scored-pairs test-scored.jsonl --decision-plan test-decisions/plan.json`. Open the package path printed by either preparation command with `exact-inspect serve --package PATH`.
+
+Keep the following inputs together until preparation finishes:
+
+| Stage | Required files |
+| --- | --- |
+| Native scoring | `identity.json`, `complete.json` and all outputs listed there, including pair evidence, source list and anchors |
+| Applied decisions | Scored JSONL and its `.receipt.json`, plus `plan.json` and adjacent `requests.jsonl` |
+| Acceptance | `completion.json`, `mappings.csv`, `alignment.rdf` and the matching model JSON manifest |
+| Ranking | Ordered TSV, adjacent `.scores.json` and `.receipt.json`, original query file and model JSON |
+
+Preparation checks the source and target identities and links the final selections to their evidence. A completed bundle contains the data needed by the viewer. It can be opened without the fitted weights, decision cache or source run.
+
+## Share a bundle
+
+With the package path from preparation, export a ZIP:
+
+```sh
+exact-inspect export --package "$PACKAGE" --output alignment-inspection.zip
+```
+
+Another installation can import `alignment-inspection.zip` in **Library**. A bundle includes ontology content, so redistribution is subject to the ontology licenses. Library imports are stored under `~/.exact-explain/library` by default. Select a different directory with `exact-inspect serve --library-dir PATH`. Review decisions and display preferences are stored in the current browser.
+
+## Ontology imports
+
+To include imported ontologies, map the import IRIs to local files in a JSON template. Paths are relative to the template. For example:
 
 ```json
 {
-  "design_revision": "my-local-bundle/1",
+  "design_revision": "example/1",
   "ontologies": [
     {
       "name": "Source",
@@ -215,27 +109,17 @@ Paths are relative to the template. Imports are never fetched automatically:
 }
 ```
 
-```console
-exact-inspect prepare --template inputs.json --output prepared/example
-```
+Run `exact-inspect prepare --template inputs.json --output prepared/example`. This uses the specified files for imports.
 
-A template can also explicitly enable offline preparation of generated text:
-set `profile` to an object with `name` and an OpenRouter `model` ID, and `entities`
-to a list of objects with `id`, `ontology` (a name above), `iri` and `kind`.
-Optional `pairs` objects name entity IDs in `source` and `target`. Configure the
-provider credential through `OPENROUTER_API_KEY` in the process environment, never
-in the template. This opt-in step makes provider requests and may incur charges;
-normal preparation and serving do not. Generated output is checked against the
-selected ontology facts. The preparation report records blocked or failed stages;
-inspect it rather than treating a missing description as a successful generation.
+## Optional generated descriptions
+
+To generate text during preparation, set template `profile` to an object with `name` and an OpenRouter `model` ID. List entities under `entities` with `id`, `ontology` (a name from the template), `iri` and `kind`. Optional `pairs` refer to entity IDs under `source` and `target`. Set `OPENROUTER_API_KEY` in the preparation environment. Enabling this option sends selected evidence to the provider and may incur charges. See the preparation report for the generation outcome. Serving the bundle reads the saved descriptions.
 
 ## Troubleshooting
 
-- **Frontend export not found:** run `python scripts/build_frontend.py` in a source
-  checkout, or reinstall a release wheel containing the built pages.
-- **Port already in use:** stop the other local server or choose `--port 8001`.
-- **Run/ontology mismatch:** use the exact ontology versions used for that run.
-- **Missing graph, description or trace stage:** check whether those records exist
-  in the original run or bundle. The app does not invent unavailable evidence.
-- **Invalid archive or checksum:** export again from the original prepared package;
-  do not edit files inside the ZIP. A raw ontology ZIP is not an inspection bundle.
+| Symptom | Action |
+| --- | --- |
+| Frontend export missing | Run `python scripts/build_frontend.py` from the source root, or install a wheel that includes the pages. |
+| Ontology or receipt mismatch | Use the ontology versions, model manifest and stage files from the same run. |
+| Missing description, trace event or inferred hierarchy | Check what the run or prepared bundle contains. Use Browse for the available ontology context. |
+| Archive rejected | Export the ZIP from the original prepared package. Library accepts inspection bundles with a valid manifest and checksums. |

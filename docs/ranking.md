@@ -1,89 +1,25 @@
-# Local query ranking
+# Ranking supplied candidates
 
-`exact rank` fits and applies the final pairwise local-query head. Each supplied
-query has its own competition. Queries sharing a source are preserved separately;
-their candidates are never merged into a global inference task. The head does
-not perform acceptance, NIL classification, or global target conflict removal.
+`exact rank` orders the supplied targets for each query. The same source can occur in several queries with different alternatives. Scoring can reuse a pair across queries, but the ranker preserves every occurrence and every original candidate.
 
-```console
-exact rank fit --candidates train-scored.jsonl --queries local.train.cands.tsv \
-  --config local-ranking.yaml --model local-head.json --confirmed-negatives
-exact rank apply --candidates test-scored.jsonl --queries local.test.cands.tsv \
-  --model local-head.json --output submission.tsv
+```sh
+exact rank fit --candidates train-scored.jsonl --queries train.cands.tsv \
+  --config local.yaml --model rank-model.json --confirmed-negatives
+exact rank apply --candidates test-scored.jsonl --queries test.cands.tsv \
+  --model rank-model.json --output rankings.tsv
 ```
 
-The configuration must declare `CandidateSetSelector` after the pair scorer,
-`selector.rerank.mode: pairwise`, `selector.rerank.model: current_linear`,
-`matching.calibration.mode: none`, and `matching.nil.mode: off`. Secondary
-selector LLM decisions must be disabled. The decision probabilities, if used,
-must already be mixed into the scored table.
+Use `exact config profile local -o local.yaml` to obtain the linear pairwise selector configuration. The [matching workflow](pipeline.md#ranking) shows how to produce the input evidence. The [decision guide](decisions.md) describes how to add Elephant judgements before fitting and applying the ranker.
 
-The final benchmark's local model used five source-grouped folds and all
-available public TRAIN queries. It preserves query-specific competition and
-within-query reciprocity, with a linear pairwise rank model. The model artifact
-records its feature contract, folds, original query occurrences, and input/source
-hashes. `--fold-membership folds.json` accepts an explicit source-to-fold map.
+## Inputs
 
-## Queries and labels
-
-Use original BioML TSV files in their released row order. TRAIN has
-`SrcEntity`, `TgtEntity` (the known positive), and `TgtCandidates` (a Python list
-of target IRIs). Application needs `SrcEntity` and `TgtCandidates`. The CLI assigns
-the original row index as the query identifier. Application does not read a
-`TgtEntity` label even if that column is present.
-
-Alternatively, provide a JSON list:
-
-```json
-[
-  {"qid": 0, "source": "urn:source:1", "candidates": ["urn:target:a", "urn:target:b"]},
-  {"qid": 1, "source": "urn:source:1", "candidates": ["urn:target:b", "urn:target:c"]}
-]
-```
-
-TRAIN JSON additionally requires `gold_target` in each original pool. Query IDs
-must be unique nonnegative integers; repeated sources are allowed. Target members
-within a query must be unique. All TRAIN sources must be disjoint from reporting
-sources. `--confirmed-negatives` explicitly asserts that the benchmark labels
-the other TRAIN candidates as negatives. Do not use that option to turn an
-incomplete positive reference into negative labels.
-
-## Scored evidence and exact anchors
-
-The scorer table is JSONL or parquet with unique `Src`/`Tgt` pairs, effective
-`S_pair_final` (or `S_final`), native channel scores and
-`selector_evidence_items`. Do not omit compact evidence or substitute fabricated
-values. Metadata present during fitting must also be present at application.
-One scored row may be reused in several original queries; outputs retain every
-query occurrence. Extra or missing pairs outside the original support are errors.
-
-All TRAIN candidate pairs require real scored features, including exact matches;
-score TRAIN with `dataset.filter_exact_matches: false`. Application may preserve
-the original native hard-anchor sidecar:
-
-```console
-exact rank apply --candidates test-scored.jsonl --queries local.test.cands.tsv \
-  --anchors native-anchors.json --model local-head.json --output submission.tsv
-```
-
-The sidecar is a JSON list of `Src`, `Tgt`, `S_final: 1.0`. These are existing
-native exact matches, not inferred labels. They bypass the learned local head
-with score one; other candidates still receive a complete ranking. Anchors must
-belong to the original query pool, and scored rows plus anchors must cover it
-exactly. Global acceptance uses a different anchor policy.
+- **Queries.** Bio-ML TSV has `SrcEntity` and `TgtCandidates` (a list of target IRIs). TRAIN also has `TgtEntity`, the positive target. Keep original row order. The application reads only the source and the candidate list. JSON queries can instead use `qid`, `source`, `candidates` and, for TRAIN, `gold_target`.
+- **Training labels.** Use `--confirmed-negatives` when the other candidates in each TRAIN pool are labelled negatives. Use source-disjoint training and reporting sets. The paper fitted each ranker on all available public training queries with five source-grouped folds. `--fold-membership` accepts an explicit JSON source-to-fold map.
+- **Pair evidence.** Supply JSONL or Parquet with unique `Src/Tgt` pairs, effective `S_pair_final` (or `S_final`), channel scores and `selector_evidence_items`. TRAIN needs scored features for every pair, including exact matches. Use `dataset.filter_exact_matches: false` when preparing TRAIN. Preserve the metadata used in fitting.
+- **Application anchors.** When application scoring marks hard exact matches, pass `--anchors test-native/anchors.json` to `exact rank apply`, even if the pairs appear in the score table. The sidecar identifies candidates that bypass the ranker and receive score one. The scored pairs and anchors together must cover the original pools exactly.
 
 ## Outputs and restart
 
-The official BioML 2026 LIST submission format contains `SrcEntity` and
-`TgtCandidates`, where each value is a plain ordered list of IRIs, best first.
-It is not a list of `(IRI, score)` tuples. The released evaluator matches queries
-by position; the CLI verifies query order and exact candidate permutations after
-writing. A `.scores.json` sidecar retains probabilities, utilities, anchors and
-query IDs; `.receipt.json` records hashes and counts.
+`rankings.tsv` has columns `SrcEntity` and `TgtCandidates`. The latter contains the plain list of IRIs in best-first order. The companion `.scores.json` records query IDs, scores, utilities and anchors. The `.receipt.json` records hashes and counts. The writer checks query order and verifies that every output list is a permutation of its input.
 
-Compatible fitting resumes completed source-fold checkpoints. Changed inputs,
-configuration, or implementation require a fresh model path. Finished submissions
-cannot be overwritten with different rankings. Previously frozen research heads
-retain their original source hashes; they are not silently relabelled as models
-fitted by the cleaned release. New users should fit the portable release model
-on their TRAIN data.
+Repeat the fit with the same inputs to resume completed folds. The model records its training and implementation identities. Choose a new model path when refitting after an implementation or input change. See [Bio-ML evaluation](evaluation.md) for format validation and scoring.

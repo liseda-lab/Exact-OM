@@ -1,30 +1,18 @@
 # Python API
 
-The existing high-level API remains available:
+`AlignmentRunner` exposes the configurable `exact align` workflow to Python applications. After generating the [small example project](installation.md#try-a-small-alignment), run:
 
 ```python
 from exact import AlignmentRunner
 
 runner = AlignmentRunner(
-    source_ontology_file="source.owl",
-    target_ontology_file="target.owl",
-    output_dir="runs/alignment",
-    config_file="config.yaml",
+    source_ontology_file="demo/mini_src.owl",
+    target_ontology_file="demo/mini_tgt.owl",
+    candidates_file="demo/mini_test.cands.tsv",
+    config_file="demo/config.yaml",
+    output_dir="runs/python-demo",
 )
 runner.run()
 ```
 
-Use `help(AlignmentRunner)` for the supported constructor fields. Command-line
-entry points return integer process statuses; library/helper return contracts are unchanged.
-
-The staged workflow also exposes callable Python modules:
-`exact.native.score.score`, `exact.decisions`,
-`exact.acceptance.model`, and `exact.runtime.local_query_ranker`.
-Their arguments mirror the CLI's explicit files, model bundles and policies.
-Prefer the CLI for reproducible job scripts: it records the same artifacts and
-avoids depending on internal scorer methods.
-
-The existing registry supports custom datasets, models, trainers and
-evaluators. Extensions must preserve candidate membership, reference isolation,
-and explanation/score consistency. A custom backend is responsible for its own
-dependency and model provenance.
+Use `help(AlignmentRunner)` for adapter options, output formats, device selection and evaluation inputs. An application can read the saved alignment or export its evidence with `exact run export`. For jobs that fit the staged acceptance or ranking models, use the [matching commands](pipeline.md). Their on-disk inputs, model bundles and checkpoints allow separate processes to share a run.

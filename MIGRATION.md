@@ -1,24 +1,9 @@
-# Migration from Exact v1
+# Migrating from Exact v1
 
-The `exact align` flags and high-level Python API remain available. The bare
-legacy form `exact -s ... -t ... -o ...` still dispatches to alignment.
-Successful CLI invocations now return process status zero rather than passing
-Python result objects to the console wrapper. Library result values are unchanged.
+Existing `exact align` commands and `AlignmentRunner` applications can continue to use the configurable matching pipeline. The legacy `exact -s ... -t ... -o ...` invocation also dispatches to alignment. Shell scripts can use the process exit status to detect success.
 
-Use `exact config migrate old.yaml --output v2.yaml` for unversioned
-configuration. Native OWL processing no longer needs a JVM. Retained hidden
-JVM flags warn and have no effect.
+1. Convert an unversioned configuration with `exact config migrate old.yaml -o v2.yaml` and review the report.
+2. Run the converted configuration with `exact align` and a fresh output directory. Native OWL input no longer requires a JVM. Legacy JVM options are accepted with a warning.
+3. Use `exact run info` to inspect the result, or [open it in Exact Explain](docs/local-tool.md). The viewer uses the saved run and the ontology versions that produced it.
 
-The final Exact-2.0 recipe is the explicit score → decisions → acceptance/rank
-workflow. Existing `align` does not silently replace a user's pipeline or fit
-a different acceptance model. Start from the bundled profiles and read
-[the workflow](docs/pipeline.md).
-
-Old fitted artifacts bind their implementation and input schemas. Do not
-rename paths or edit checksums to make incompatible models load. Import
-qualified historical global heads using the acceptance compatibility commands,
-or refit with the new package. Keep source-specific provenance with old results.
-
-Repair, interactive inspection and study-service commands are excluded.
-Use `exact run info/export` for practical explanation access. Historical code
-and experiments remain in the repository's research branches.
+To adopt the staged matcher, begin with the bundled `native` or `local` profile and follow the [matching workflow](docs/pipeline.md). Train the selection model on the relevant task. Older fitted models have their own feature and implementation requirements. See [importing a fitted model](docs/acceptance.md#apply-a-previously-fitted-model) for supported formats.

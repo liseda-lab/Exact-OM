@@ -1,5 +1,5 @@
-site_name: Exact-OM
-site_description: Explainable ontology matching
+site_name: EXACT-OM
+site_description: Auditable ontology matching
 site_url: https://liseda-lab.github.io/Exact-OM/
 repo_url: https://github.com/liseda-lab/Exact-OM
 theme:
@@ -9,14 +9,14 @@ plugins:
 nav:
   - Overview: index.md
   - Installation: installation.md
-  - Workflow: pipeline.md
-  - Configuration: configuration.md
-  - Decisions: decisions.md
-  - Global acceptance: acceptance.md
-  - Local ranking: ranking.md
+  - Matching workflow: pipeline.md
+  - Configuration and inputs: configuration.md
+  - Elephant-1 decisions: decisions.md
+  - Full alignment: acceptance.md
+  - Ranking: ranking.md
   - Evaluation: evaluation.md
-  - Artifacts and resume: runs.md
-  - Local explorer: local-tool.md
+  - Run files and checkpoints: runs.md
+  - Exact Explain: local-tool.md
   - Python API: api.md
 markdown_extensions:
   - tables

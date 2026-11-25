@@ -1,100 +1,45 @@
-# Exact-OM 2.0
+# EXACT-OM
 
-Exact matches ontology entities using lexical and structural evidence, optional
-gated language-model decisions, and fitted ranking or acceptance models. It
-exports alignments, complete local rankings, and inspectable evidence.
+EXACT-OM aligns the classes of two ontologies and records the evidence behind each proposed correspondence. It compares labels, definitions, and the classes and properties around each candidate. When several candidates receive similar scores, a small open-weight language model, Elephant-1, can assess their equivalence from the same evidence.
 
-The matcher supports Python 3.10–3.12; Exact Explain requires Python 3.11–3.12. Native OWL processing does not require Java.
-GPU encoders and Elephant-1 are optional; the bundled demonstration runs offline
-on CPU.
+EXACT-OM supports two matching tasks. **Full alignment** starts with two ontologies, retrieves candidate classes and selects a one-to-one set of correspondences. **Ranking** starts with a list of candidates for each source and returns that list in order of preference. [Exact Explain](docs/local-tool.md) opens a saved run in a browser so that a reviewer can inspect both classes, follow their hierarchies and examine the evidence behind a decision. A [hosted demo](https://exact-explain.lasige.di.fc.ul.pt/) is available for exploring prepared examples.
 
-## Installation
+## Try a small alignment
 
-From a checkout of this release:
+From the [production checkout](docs/installation.md#installation), create a Python 3.11 or 3.12 environment. After installation, `exact config example` creates two small ontologies, a candidate pool and a configuration. The example runs on CPU without downloading model weights.
 
-```console
+```sh
+python3.12 -m venv .venv
+. .venv/bin/activate
 python -m pip install .
-exact --help
-```
-
-For a built distribution, use `pip install exact_om-2.0.0-py3-none-any.whl`.
-The package is prepared for PyPI publication; creating this branch does not
-publish it. Optional integrations are `.[bioml-eval]`, `.[reasoning]` and `.[viz]`.
-Elephant uses a separate, pinned serving environment described in
-[the decision guide](docs/decisions.md).
-
-## Offline demonstration
-
-```console
 exact config example --output demo
 exact align -s demo/mini_src.owl -t demo/mini_tgt.owl \
   -c demo/mini_test.cands.tsv -y demo/config.yaml -o runs/demo
 exact run info runs/demo
-exact run export runs/demo --format jsonl --output evidence.jsonl
 ```
 
-The demonstration uses string evidence to exercise the complete input/output
-path without downloading models. Its accuracy is not representative of the
-encoder-based research configuration.
+The run contains an alignment and its supporting evidence. To see why a pair was proposed, [open the example in Exact Explain](docs/local-tool.md#open-the-example-alignment). To match your own ontologies with the encoders and selection models, follow the [matching workflow](docs/pipeline.md).
 
-## Production workflow
+## Documentation
 
-The final architecture has explicit stages so expensive pair evidence can be
-reused when fitting or changing a selection policy.
+| Goal | Guide |
+| --- | --- |
+| Install the matcher, GPU dependencies or browser app | [Installation](docs/installation.md) |
+| Retrieve candidates, score pairs and select mappings | [Matching workflow](docs/pipeline.md) · [Configuration and inputs](docs/configuration.md) |
+| Run the equivalence model or reuse its saved judgements | [Elephant-1 decisions](docs/decisions.md) |
+| Train a selection model | [Full alignment](docs/acceptance.md) · [Ranking](docs/ranking.md) |
+| Evaluate other runs or resume an interrupted job | [Evaluation](docs/evaluation.md) · [Run files](docs/runs.md) |
+| Explore or share an alignment | [Exact Explain](docs/local-tool.md) |
+| Call EXACT-OM from Python or update a v1 configuration | [Python API](docs/api.md) · [Migration](MIGRATION.md) |
 
-| Command | Purpose |
-|---|---|
-| `exact score` | Generate source-sharded native pair scores and selected evidence |
-| `exact decisions` | Freeze the source gate, run/reuse Elephant, and mix pair probabilities |
-| `exact acceptance` | Fit a global edge classifier and export full or partial-policy alignments |
-| `exact rank` | Fit and apply the local query ranker without changing candidate membership |
-| `exact eval` / `exact-eval` | Evaluate saved submissions |
-| `exact config` | Copy profiles/examples, print defaults, or migrate configuration |
-| `exact data` | Retrieve and verify dataset tracks |
-| `exact run` | Inspect, export, and clean standard alignment runs |
-| `exact align` | Run the existing configurable matching pipeline and API-compatible workflow |
-| `exact-inspect` | Prepare, open and share bundles in the local Exact Explain app |
+## Citation
 
-Start with [the staged workflow](docs/pipeline.md). It distinguishes generated
-global candidates from supplied local query pools and explains TRAIN-only
-fitting, separate full/partial policies, checkpoints, and output formats.
-`exact align` retains the configurable native workflow; it does not implicitly
-load the final study's fitted acceptance models or apply an Elephant gate.
+For the matcher, Bio-ML 2026 experiments and Exact Explain expert study, cite the current submission:
 
-Production profiles preserve the selected encoders and numerical settings.
-Task-specific models and thresholds must be fitted from designated training
-data, qualified on validation data, and frozen before test evaluation.
-The BioML full and partial results use different operating policies. NCIT–DOID
-also retains a historical full-policy head; these details are explicit in the
-[acceptance](docs/acceptance.md), [decisions](docs/decisions.md), and
-[local ranking](docs/ranking.md) guides.
+> Pedro Giesteira Cotovio, Ernesto Jiménez-Ruiz and Cátia Pesquita. *Auditable Ontology Alignment for Clinical Data Integration*. Manuscript submitted to PVLDB, 2026.
 
-## Documentation and development
+For the original Exact method and its expert validation, cite:
 
-- [Installation and optional integrations](docs/installation.md)
-- [Configuration and inputs](docs/configuration.md)
-- [Evaluation](docs/evaluation.md)
-- [Artifacts, storage, and resume](docs/runs.md)
-- [Install and use Exact Explain locally](docs/local-tool.md)
-- [Python API](docs/api.md)
-- [Migration from Exact v1](MIGRATION.md)
-- [Contributing and release checks](CONTRIBUTING.md)
+> Pedro Giesteira Cotovio, Susana Nunes, Ernesto Jiménez-Ruiz and Cátia Pesquita. *Interpretable Context-Aware Models Improve Expert Validation in Ontology Matching*. The Semantic Web (ESWC 2026), pp. 234–257. [DOI](https://doi.org/10.1007/978-3-032-25156-5_13)
 
-Exact Explain provides candidate comparison, ontology browsing, evidence graphs,
-decision traces, scores and a local bundle library. A release wheel includes the
-built app; install it with the `viz` extra and run `exact-inspect serve`.
-For a source checkout, build the frontend first as described in the
-[local installation guide](docs/local-tool.md). The app accepts prepared bundles
-and prepares both standard `exact align` runs and the production Exact 2.0
-stages: native scores, applied decisions, global acceptance and local rankings.
-Use the stage arguments in the guide to retain their evidence and receipt chain.
-
-Ontology repair, participant/admin study services, private deployment scripts,
-and historical experiments remain outside this production release.
-
-## Citation and license
-
-If you use Exact, cite the accompanying Exact ontology-matching paper and record
-the package version, configuration, model revisions and evaluation protocol.
-Licensed under the [MIT license](LICENSE). Dataset and model licenses apply
-separately.
+EXACT-OM is distributed under the [Apache License 2.0](LICENSE). Ontologies and pretrained models have their own licenses.

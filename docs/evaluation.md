@@ -1,39 +1,33 @@
-# Evaluation
+# Evaluating an alignment or ranking
 
-Evaluate saved global or local output independently of inference:
+For a new dataset, fit models on training data and use a separate labelled validation set to compare configurations. Pick the evaluator that accepts the format written by the matcher.
 
-```console
-exact eval -a alignment.tsv -f test-reference.tsv -o evaluation -e
-exact-eval -a rankings.tsv -c test.cands.tsv -o local-evaluation -e
+## Score a saved alignment
+
+Use the built-in evaluator with a scored CSV or TSV and a reference containing the corresponding source and target IRIs. For the output of the [full-alignment workflow](pipeline.md#full-alignment), pass the exported mapping table:
+
+```sh
+exact eval -a alignment/mappings.csv -f reference.tsv -o evaluation -e
 ```
 
-`bioml-eval` is an alias for the Exact evaluation CLI. Install the
-`bioml-eval` extra to use the official optional backend:
+`-e` returns a failure if the backend raises an error. `exact-eval` and `bioml-eval` are aliases of this CLI. The optional `bioml-eval` package extra adds the `bioml` backend. Use `exact eval --help` for backend-specific inputs, including the ontology files used by coherence evaluation.
 
-```console
-exact eval --help
-exact eval -a alignment.rdf -f test-reference.tsv -o evaluation \
-  --eval-backends builtin bioml -e
+## Bio-ML format checks and public validation
+
+The full-alignment exporter writes Alignment API RDF. The Bio-ML ranker writes a TSV with one list of target IRIs per query. Use the [Bio-ML scoring kit](https://github.com/liseda-lab/OAEI-Bio-ML) to validate these submission formats and score rankings where the gold target is public. From the matching run directory:
+
+```sh
+git clone https://github.com/liseda-lab/OAEI-Bio-ML.git
+KIT=OAEI-Bio-ML/scoring_kit
+python3 "$KIT/validate_global.py" alignment/alignment.rdf
+python3 "$KIT/validate_ranking.py" valid.cands.tsv valid-rankings.tsv
+python3 "$KIT/score_local.py" valid-rankings.tsv valid.cands.tsv
 ```
 
-Supply the reference set and protocol intended by the benchmark. A repaired
-reference is a different evaluation target from an unrepaired reference;
-evaluating against it does not invoke ontology repair.
+Here `valid.cands.tsv` is the original gold-bearing validation pool and `valid-rankings.tsv` is the output of `exact rank apply` on that pool. Preserve its row order and all candidates. Validation of an RDF file checks its structure. Measuring alignment quality also requires a reference. The [organisers’ quickstart](https://bio-ml.oaei-ml.org/quickstart/) describes the available data and the organiser-side TEST evaluation.
 
-The study's full global metric counts all eligible submitted mappings after
-the official exclusion rules. The DISO-style partial metric counts a submitted
-mapping only when its source **or** target appears in the evaluated positive
-reference. These metrics have different denominators. Removing exact TRAIN
-and VALID reference pairs is not the same as removing all mappings involving
-their endpoints.
+## Interpreting the metrics
 
-The acceptance command's validation partial metric is an explicit development
-objective. It does not replace official hidden-test evaluation. The final
-study archives include independently reconciled full and partial test
-accounting, separate policies and unknown-reference coverage. Do not combine
-the best task scores selected after looking at TEST results into a new
-unreported submission.
+**Full alignment.** A partial reference establishes some correct correspondences and leaves other classes unassessed. For the repaired Bio-ML test reference, exact TRAIN and VALID pairs and predictions equal to flagged pairs are excluded. Partial precision counts a remaining prediction in its denominator when its **source or target** occurs in the evaluated positive reference. Recall is the fraction of those reference correspondences recovered. Partial F1 is their harmonic mean. The `partial` and `full` flags on `exact acceptance apply` select fitted operating policies. The evaluator determines which metrics are calculated for their output.
 
-For new tasks, fit on TRAIN, qualify on VALID, freeze policy/model artifacts,
-then evaluate TEST. Local ranking reports every original candidate occurrence;
-global matching reports the selected mapping set.
+**Ranking.** A query whose gold target occurs at rank `r` contributes `1/r` to mean reciprocal rank. Hits@k is the fraction of queries whose gold target occurs among the first `k` candidates. Bio-ML reports macro scores by averaging the three ontology-pair scores with equal weight. The [benchmark results](https://bio-ml.oaei-ml.org/results/) identify the task and scoring protocol for each comparison.

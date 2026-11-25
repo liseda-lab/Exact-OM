@@ -1,21 +1,22 @@
-# Exact-OM 2.0
+# EXACT-OM documentation
 
-Exact combines lexical and structural evidence, optional gated Elephant-1
-decisions, and fitted ranking or acceptance. It produces complete local rankings
-or global alignments with inspectable evidence.
+Start with the [installation guide](installation.md) and the [small alignment example](installation.md#try-a-small-alignment). The example produces a run that can be opened in [Exact Explain](local-tool.md#open-the-example-alignment).
 
-Start with [installation](installation.md) and the [staged workflow](pipeline.md).
-The [configuration guide](configuration.md) explains bundled profiles and inputs.
+| Task | Documentation |
+| --- | --- |
+| Match two ontologies or rank supplied candidates | [Workflow](pipeline.md), [configuration](configuration.md) |
+| Consult Elephant-1 on ambiguous pairs | [Routing, model installation and cached decisions](decisions.md) |
+| Select a one-to-one alignment or fit a ranker | [Acceptance](acceptance.md), [ranking](ranking.md) |
+| Evaluate and manage runs | [Evaluation](evaluation.md), [files and checkpoints](runs.md) |
+| Compare candidates and browse ontology hierarchies | [Exact Explain](local-tool.md) |
+| Integrate the matcher in Python | [Python API](api.md) |
 
-The final workflow separates [decision inference](decisions.md),
-[global acceptance](acceptance.md), and [local ranking](ranking.md).
-Full and partial policies are distinct; imported-context entities remain context
-rather than mapping endpoints in the scoped global adapter.
+## Citation
 
-Use [evaluation](evaluation.md) to score submissions, [artifacts and resume](runs.md)
-to manage storage, and the [Python API](api.md) for application integration.
+For the matcher, Bio-ML 2026 experiments and Exact Explain expert study, cite the current submission:
 
-[Exact Explain](local-tool.md) is the local app for comparing candidates, browsing
-ontologies, checking evidence and decision traces, and managing prepared bundles.
-The participant study, administrative services, ontology repair and historical
-experiments are maintained separately from this public package.
+> Pedro Giesteira Cotovio, Ernesto Jiménez-Ruiz and Cátia Pesquita. *Auditable Ontology Alignment for Clinical Data Integration*. Manuscript submitted to PVLDB, 2026.
+
+For the original Exact method and its expert validation, cite:
+
+> Pedro Giesteira Cotovio, Susana Nunes, Ernesto Jiménez-Ruiz and Cátia Pesquita. *Interpretable Context-Aware Models Improve Expert Validation in Ontology Matching*. The Semantic Web (ESWC 2026), pp. 234–257. [DOI](https://doi.org/10.1007/978-3-032-25156-5_13)

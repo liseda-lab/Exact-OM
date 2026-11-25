@@ -8,7 +8,7 @@ version = "2.0.0"
 description = "Explainable ontology matching with cached evidence and calibrated selection"
 readme = "README.md"
 requires-python = ">=3.10,<3.13"
-license = "MIT"
+license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{name = "Pedro Cotovio", email = "pgcotovio@gmail.com"}]
 classifiers = [
@@ -41,7 +41,7 @@ docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.6,<10"]
 
 [project.urls]
 Homepage = "https://github.com/liseda-lab/Exact-OM"
-Documentation = "https://liseda-lab.github.io/Exact-OM/"
+Documentation = "https://github.com/liseda-lab/Exact-OM/blob/release/exact-2-production/docs/index.md"
 Issues = "https://github.com/liseda-lab/Exact-OM/issues"
 
 [project.scripts]
